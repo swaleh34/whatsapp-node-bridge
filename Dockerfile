@@ -13,4 +13,4 @@ RUN npm install
 
 COPY . .
 
-CMD ["node", "server.js"]great
+CMD node server.js
