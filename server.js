@@ -14,7 +14,7 @@ const client = new Client({
     authStrategy: new LocalAuth({ dataPath: './.wwebjs_auth' }),
     puppeteer: {
         headless: true,
-        executablePath: '/usr/bin/chromium', // Points to the Docker installed Chromium
+        executablePath: '/usr/bin/chromium',
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -33,7 +33,6 @@ let isReady = false;
 client.on('qr', (qr) => {
     console.log('\n======================================================');
     console.log('📱 SCAN THIS QR CODE WITH WHATSAPP:');
-    // This creates a clickable link that opens a clear image of the QR code
     console.log(`👉 https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(qr)}`);
     console.log('======================================================\n');
 });
@@ -56,20 +55,26 @@ client.on('ready', () => {
 app.get('/status', (req, res) => {
     res.json({
         ready: isReady,
-        info: client.info
-            ? { pushname: client.info.pushname, wid: client.info.wid }
-            : null
+        info: client.info ? { pushname: client.info.pushname, wid: client.info.wid } : null
     });
 });
 
 // ----------------------------------------------------------------
 // Send a message
-// POST /send
-// body: { number: "254712345678", message: "Hello" }
 // ----------------------------------------------------------------
 app.post('/send', async (req, res) => {
+    // If the server just woke up, wait up to 45 seconds for it to become ready
     if (!isReady) {
-        return res.status(503).json({ error: 'WhatsApp client not ready. Scan QR first.' });
+        console.log('⏳ Client not ready yet. Waiting for wake-up...');
+        let waitTime = 0;
+        while (!isReady && waitTime < 45000) {
+            await new Promise(r => setTimeout(r, 2000)); // check every 2 seconds
+            waitTime += 2000;
+        }
+    }
+
+    if (!isReady) {
+        return res.status(503).json({ error: 'WhatsApp client took too long to wake up. Please try again.' });
     }
 
     const { number, message } = req.body;
@@ -77,7 +82,6 @@ app.post('/send', async (req, res) => {
         return res.status(400).json({ error: 'Missing number or message' });
     }
 
-    // Sanitize: only digits
     const cleaned = String(number).replace(/[^0-9]/g, '');
     if (cleaned.length < 9) {
         return res.status(400).json({ error: 'Invalid number' });
@@ -86,7 +90,6 @@ app.post('/send', async (req, res) => {
     const chatId = `${cleaned}@c.us`;
 
     try {
-        // Check the number is registered on WhatsApp
         const isRegistered = await client.isRegisteredUser(chatId);
         if (!isRegistered) {
             return res.status(400).json({ error: 'Number is not on WhatsApp' });
@@ -102,7 +105,7 @@ app.post('/send', async (req, res) => {
 });
 
 // ----------------------------------------------------------------
-// Start Server (ONLY ONCE)
+// Start Server
 // ----------------------------------------------------------------
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Bridge running on port ${PORT}`);
@@ -111,7 +114,6 @@ app.listen(PORT, '0.0.0.0', () => {
 
 client.initialize();
 
-// Graceful shutdown
 process.on('SIGINT', async () => {
     console.log('\nShutting down...');
     try { await client.destroy(); } catch (e) {}
