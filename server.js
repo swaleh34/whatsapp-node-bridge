@@ -14,7 +14,7 @@ const client = new Client({
     authStrategy: new LocalAuth({ dataPath: './.wwebjs_auth' }),
     puppeteer: {
         headless: true,
-        executablePath: '/usr/bin/chromium', // <-- ADDED: Points to the Docker installed Chromium
+        executablePath: '/usr/bin/chromium', // Points to the Docker installed Chromium
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -31,8 +31,11 @@ const client = new Client({
 let isReady = false;
 
 client.on('qr', (qr) => {
-    console.log('\n📱 Scan this QR code with WhatsApp (Linked Devices):\n');
-    qrcode.generate(qr, { small: true });
+    console.log('\n======================================================');
+    console.log('📱 SCAN THIS QR CODE WITH WHATSAPP:');
+    // This creates a clickable link that opens a clear image of the QR code
+    console.log(`👉 https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(qr)}`);
+    console.log('======================================================\n');
 });
 
 client.on('authenticated', () => console.log('🔐 Authenticated'));
