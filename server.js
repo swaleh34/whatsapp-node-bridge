@@ -6,9 +6,6 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`🚀 Bridge running on port ${PORT}`);
-});
 
 // ----------------------------------------------------------------
 // Initialize WhatsApp client
@@ -17,6 +14,7 @@ const client = new Client({
     authStrategy: new LocalAuth({ dataPath: './.wwebjs_auth' }),
     puppeteer: {
         headless: true,
+        executablePath: '/usr/bin/chromium', // <-- ADDED: Points to the Docker installed Chromium
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -101,8 +99,10 @@ app.post('/send', async (req, res) => {
 });
 
 // ----------------------------------------------------------------
-app.listen(PORT, () => {
-    console.log(`🚀 Bridge running on http://localhost:${PORT}`);
+// Start Server (ONLY ONCE)
+// ----------------------------------------------------------------
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Bridge running on port ${PORT}`);
     console.log('   Waiting for WhatsApp QR scan...\n');
 });
 
