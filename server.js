@@ -1,21 +1,27 @@
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
 const PORT = process.env.PORT || 3000;
 
-// ----------------------------------------------------------------
-// Initialize WhatsApp client
-// ----------------------------------------------------------------
+// --- Create a writable folder for the session inside the app directory ---
+const SESSION_PATH = path.join(__dirname, '.wwebjs_auth');
+if (!fs.existsSync(SESSION_PATH)) {
+    fs.mkdirSync(SESSION_PATH, { recursive: true });
+}
+// ---
+
 const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: './.wwebjs_auth' }),
+    authStrategy: new LocalAuth({ dataPath: SESSION_PATH }),
     puppeteer: {
         headless: true,
         executablePath: '/usr/bin/chromium',
-        timeout: 120000, // INCREASED: 2 minutes to allow slow Render server to load
+        timeout: 120000, // 2 minutes for slow server
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -25,7 +31,9 @@ const client = new Client({
             '--no-zygote',
             '--single-process',
             '--disable-gpu',
-            '--js-flags="--max-old-space-size=256"' // Forces Node to use less memory
+            '--disable-features=MemorySaverMode', // Helps with memory
+            '--memory-pressure-off', // Helps with memory
+            '--js-flags="--max-old-space-size=256"'
         ]
     }
 });
@@ -51,9 +59,6 @@ client.on('ready', () => {
     console.log('✅ WhatsApp client is READY');
 });
 
-// ----------------------------------------------------------------
-// Health check
-// ----------------------------------------------------------------
 app.get('/status', (req, res) => {
     res.json({
         ready: isReady,
@@ -61,16 +66,12 @@ app.get('/status', (req, res) => {
     });
 });
 
-// ----------------------------------------------------------------
-// Send a message
-// ----------------------------------------------------------------
 app.post('/send', async (req, res) => {
     if (!isReady) {
         console.log('⏳ Client not ready yet. Waiting for wake-up...');
         let waitTime = 0;
-        // Wait up to 90 seconds for it to become ready
         while (!isReady && waitTime < 90000) {
-            await new Promise(r => setTimeout(r, 2000)); 
+            await new Promise(r => setTimeout(r, 2000));
             waitTime += 2000;
         }
     }
@@ -106,15 +107,11 @@ app.post('/send', async (req, res) => {
     }
 });
 
-// ----------------------------------------------------------------
-// Start Server
-// ----------------------------------------------------------------
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Bridge running on port ${PORT}`);
     console.log('   Waiting for WhatsApp QR scan...\n');
 });
 
-// CATCH INITIALIZATION ERRORS so the app doesn't crash and restart endlessly
 client.initialize().catch(err => {
     console.error('❌ Failed to initialize WhatsApp client:', err.message);
 });
