@@ -15,6 +15,7 @@ const client = new Client({
     puppeteer: {
         headless: true,
         executablePath: '/usr/bin/chromium',
+        timeout: 120000, // INCREASED: 2 minutes to allow slow Render server to load
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -23,7 +24,8 @@ const client = new Client({
             '--no-first-run',
             '--no-zygote',
             '--single-process',
-            '--disable-gpu'
+            '--disable-gpu',
+            '--js-flags="--max-old-space-size=256"' // Forces Node to use less memory
         ]
     }
 });
@@ -63,12 +65,12 @@ app.get('/status', (req, res) => {
 // Send a message
 // ----------------------------------------------------------------
 app.post('/send', async (req, res) => {
-    // If the server just woke up, wait up to 45 seconds for it to become ready
     if (!isReady) {
         console.log('⏳ Client not ready yet. Waiting for wake-up...');
         let waitTime = 0;
-        while (!isReady && waitTime < 45000) {
-            await new Promise(r => setTimeout(r, 2000)); // check every 2 seconds
+        // Wait up to 90 seconds for it to become ready
+        while (!isReady && waitTime < 90000) {
+            await new Promise(r => setTimeout(r, 2000)); 
             waitTime += 2000;
         }
     }
@@ -112,7 +114,10 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log('   Waiting for WhatsApp QR scan...\n');
 });
 
-client.initialize();
+// CATCH INITIALIZATION ERRORS so the app doesn't crash and restart endlessly
+client.initialize().catch(err => {
+    console.error('❌ Failed to initialize WhatsApp client:', err.message);
+});
 
 process.on('SIGINT', async () => {
     console.log('\nShutting down...');
